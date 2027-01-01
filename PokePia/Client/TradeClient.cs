@@ -477,7 +477,27 @@ internal sealed class TradeClient : IDisposable
         var hostName = Dns.GetHostName();
         var addresses = Dns.GetHostAddresses(hostName);
         var ipv4 = addresses.FirstOrDefault(address => address.AddressFamily == AddressFamily.InterNetwork);
+        if (ipv4 is not null && IPAddress.IsLoopback(ipv4)) ipv4 = GetLocalIPFromSocket();
         return ipv4 ?? throw new InvalidOperationException("No IPv4 address found for local host.");
+    }
+
+    private static IPAddress? GetLocalIPFromSocket()
+    {
+        using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        s.EnableBroadcast = true;
+        try
+        {
+            s.Connect(IPAddress.Broadcast, 9);
+            if (s.LocalEndPoint is IPEndPoint ep)
+            {
+                return ep.Address;
+            }
+            return null;
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
     }
 
     private ushort GeneratePacketId()
